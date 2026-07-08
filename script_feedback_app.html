@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Script de Feedback após análise de perfil</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --b2:#1E40AF; --b2-light:#DBEAFE;
+    --f1:#047857; --f1-light:#D1FAE5;
+    --strong:#16A34A; --medium:#F59E0B; --weak:#DC2626;
+    --bg:#F8FAFC; --card:#FFFFFF; --line:#E2E8F0;
+    --text:#0F172A; --muted:#64748B; --accent:#7C3AED;
+    --teal:#3B7B7F; --gold:#C6A35D;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.55}
+  .container{max-width:1100px;margin:0 auto;padding:20px}
+  header{background:linear-gradient(135deg,#0F172A 0%,#1E3A8A 100%);color:#fff;padding:24px 22px;border-radius:12px;margin-bottom:20px}
+  header h1{font-size:24px;margin-bottom:4px}
+  header p{opacity:.85;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  .top-row{display:flex;align-items:center;gap:16px;margin-bottom:16px;flex-wrap:wrap}
+  .top-logo{height:54px;width:auto;flex-shrink:0}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;flex:1;min-width:240px;justify-content:flex-end}
+  .btn{padding:10px 16px;border:none;border-radius:8px;cursor:pointer;font-weight:600;font-size:13px;transition:filter .15s}
+  .btn:hover:not(:disabled){filter:brightness(.93)}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-primary{background:var(--b2);color:#fff}
+  .btn-import{background:linear-gradient(135deg,var(--teal),var(--gold));color:#fff}
+  .btn-ghost{background:#fff;color:var(--text);border:1.5px solid var(--line)}
+  .btn-danger{background:#fff;color:var(--weak);border:1.5px solid var(--weak)}
+  .btn-strong{background:var(--accent);color:#fff}
+  .client-grid{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px}
+  @media (max-width:780px){.client-grid{grid-template-columns:1fr 1fr}}
+  @media (max-width:500px){.client-grid{grid-template-columns:1fr}}
+  .client-grid label{font-size:12px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px;text-transform:uppercase;letter-spacing:.3px}
+  .client-grid input,.client-grid select{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit}
+  .summary-card{display:none;background:linear-gradient(135deg,#7C3AED,#4C1D95);color:#fff;padding:18px 22px;border-radius:12px;margin-bottom:14px}
+  .summary-card.show{display:block}
+  .summary-card h3{font-size:14px;text-transform:uppercase;letter-spacing:.5px;opacity:.85;margin-bottom:6px}
+  .summary-card .summary-line{font-size:15px;margin-top:6px}
+  .summary-pills{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .pill{background:rgba(255,255,255,.15);padding:6px 12px;border-radius:20px;font-size:12px;font-weight:600}
+  .progress-row{background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .progress-row .bar-outer{flex:1;min-width:140px;height:10px;background:#E2E8F0;border-radius:6px;overflow:hidden}
+  .progress-row .bar-fill{height:100%;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .25s}
+  .progress-row .bar-text{font-size:13px;color:var(--muted);font-weight:600}
+
+  .section{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+  .section-header{padding:14px 18px;background:#F1F5F9;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .section-header:hover{background:#E2E8F0}
+  .section-num{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:13px;flex-shrink:0}
+  .section-title{font-weight:700;font-size:15px;flex:1}
+  .section-tag{font-size:10px;padding:3px 8px;border-radius:4px;font-weight:700}
+  .section-tag.b2{background:var(--b2-light);color:var(--b2)}
+  .section-tag.f1{background:var(--f1-light);color:var(--f1)}
+  .section-tag.both{background:#EDE9FE;color:var(--accent)}
+  .section-status{font-size:11px;color:var(--muted);font-weight:600}
+  .section-status.filled{color:var(--strong)}
+  .section-body{padding:0 18px 18px;display:none}
+  .section.open .section-body{display:block}
+  .section.hidden{display:none}
+  .field-script{background:#F8FAFC;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:6px;padding:12px 14px;font-size:14px;line-height:1.65;margin-top:10px;white-space:pre-wrap}
+  .field-script.empty{color:var(--muted);font-style:italic}
+  .field-label{font-size:11px;text-transform:uppercase;letter-spacing:.3px;font-weight:700;color:var(--muted);margin-top:14px}
+  .field-input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;font-size:14px;font-family:inherit;margin-top:6px;background:#FFFBE8}
+  .field-input:focus{outline:none;border-color:var(--accent);background:#fff}
+  .charts-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+  .charts-title{font-size:14px;text-transform:uppercase;letter-spacing:.5px;color:var(--accent);font-weight:800;margin-bottom:14px;text-align:center}
+  .charts-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+  @media (max-width:820px){.charts-grid{grid-template-columns:1fr}}
+  .chart-box{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 12px 10px;display:flex;flex-direction:column}
+  .chart-box h4{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:center;margin-bottom:10px;font-weight:800}
+  .chart-canvas-wrap{position:relative;height:190px;width:100%}
+  .gauge-num{position:absolute;left:50%;top:62%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+  .gauge-num .g-val{font-size:30px;font-weight:800;line-height:1}
+  .gauge-num .g-label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-top:2px}
+  .obs-card{background:#fff;border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:12px;padding:18px;margin-bottom:14px}
+  .obs-card h3{font-size:14px;text-transform:uppercase;letter-spacing:.4px;color:var(--accent);font-weight:800;margin-bottom:8px}
+  .obs-card textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#FFFBE8;line-height:1.6}
+  .obs-card textarea:focus{outline:none;border-color:var(--accent);background:#fff}
+  footer{text-align:center;padding:20px;color:var(--muted);font-size:12px}
+
+  @media print{
+    body{background:#fff}
+    .top-row,.toolbar,.progress-row{display:none!important}
+    .obs-card textarea{background:#fff!important;border:none;resize:none}
+    header{background:#0F172A!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .summary-card{background:#7C3AED!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .section{break-inside:avoid;page-break-inside:avoid}
+    .section.open .section-body, .section .section-body{display:block!important}
+    .section-header{background:#F1F5F9!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Script de Feedback após análise de perfil</h1>
+  </header>
+
+  <div class="top-row">
+    <div class="toolbar">
+      <button class="btn btn-import" onclick="document.getElementById('importJson').click()">📥 Importar JSON da Avaliação</button>
+      <input id="importJson" type="file" accept=".json" style="display:none" onchange="importFromAvaliador(event)">
+      <button class="btn btn-strong" onclick="generateAllScripts()">✨ Gerar Script Profissional</button>
+      <button class="btn btn-ghost" onclick="window.print()">🖨️ Imprimir / PDF</button>
+      <button class="btn btn-primary" onclick="saveScript()">💾 Salvar</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('loadJson').click()">📂 Carregar</button>
+      <input id="loadJson" type="file" accept=".json" style="display:none" onchange="loadScript(event)">
+      <button class="btn btn-danger" onclick="resetScript()">🔄 Limpar</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="client-grid">
+      <div><label>Nome do cliente</label><input id="clientName" type="text" placeholder="Ex.: João Silva"></div>
+      <div><label>Data da reunião</label><input id="clientDate" type="date"></div>
+      <div><label>Consultor</label><input id="clientConsultor" type="text" placeholder="Ex.: Ricardo"></div>
+      <div><label>Tipo de visto</label>
+        <select id="visaMode" onchange="changeMode()">
+          <option value="">Selecione…</option>
+          <option value="B2">Visto B2 (Turismo)</option>
+          <option value="F1">Visto F1 (Estudante)</option>
+          <option value="Ambos">Ambos (B2 + F1)</option>
+        </select>
+      </div>
+    </div>
+  </div>
+
+  <div class="summary-card" id="summaryCard">
+    <h3>Resumo da Avaliação Importada</h3>
+    <div id="summaryClient" style="font-size:18px;font-weight:800"></div>
+    <div class="summary-line" id="summaryStatus"></div>
+    <div class="summary-pills" id="summaryPills"></div>
+    <div class="summary-line" id="summaryNotes" style="font-size:13px;opacity:.85;margin-top:8px"></div>
+  </div>
+
+  <div class="charts-card" id="chartsCard" style="display:none">
+    <h3 class="charts-title">📊 Indicadores do Perfil (para mostrar ao cliente)</h3>
+    <div class="charts-grid">
+      <div class="chart-box">
+        <h4>Índice de Prontidão</h4>
+        <div class="chart-canvas-wrap">
+          <canvas id="fb_gauge"></canvas>
+          <div class="gauge-num" id="fb_gauge_num"><div class="g-val"></div><div class="g-label"></div></div>
+        </div>
+      </div>
+      <div class="chart-box">
+        <h4>Perfil por Pilar</h4>
+        <div class="chart-canvas-wrap"><canvas id="fb_radar"></canvas></div>
+      </div>
+      <div class="chart-box">
+        <h4>Forças vs. Pontos de Atenção</h4>
+        <div class="chart-canvas-wrap"><canvas id="fb_bar"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="progress-row" id="progressRow">
+    <div class="bar-text" id="progressText">0 de 10 seções preenchidas</div>
+    <div class="bar-outer"><div class="bar-fill" id="progressFill" style="width:0%"></div></div>
+    <div class="bar-text" style="color:var(--muted);font-size:12px">Use "Gerar Script Profissional" depois de importar o JSON</div>
+  </div>
+
+  <div id="sections"></div>
+
+  <div class="obs-card">
+    <h3>📝 Observações gerais do consultor</h3>
+    <textarea id="obsGeral" rows="6" placeholder="Registre aqui observações gerais da reunião: contexto do cliente, objeções levantadas, combinados, próximos passos, sensibilidades a considerar, etc. Este bloco entra na impressão/PDF." oninput="onObsChange()"></textarea>
+  </div>
+
+  <footer>
+    Script de Feedback após análise de perfil
+  </footer>
+</div>
+
+<script>
+
+const SECTIONS = [
+  {n:1,  id:'transicao',     title:'Transição (abertura da reunião)',                                tag:'both', manual:true},
+  {n:2,  id:'positivo',      title:'Pontos POSITIVOS do perfil',                                     tag:'both', manual:false},
+  {n:3,  id:'risco',         title:'Pontos de RISCO / atenção',                                      tag:'both', manual:false},
+  {n:4,  id:'perfil_geral',  title:'Análise de Perfil — Vínculos, Finanças, Histórico',              tag:'both', manual:false},
+  {n:5,  id:'f1_coerencia',  title:'Análise F1 — Coerência Narrativa',                               tag:'f1',   manual:false},
+  {n:6,  id:'chances',       title:'CHANCES de aprovação',                                           tag:'both', manual:false},
+  {n:7,  id:'plano',         title:'PLANO ESTRATÉGICO de fortalecimento',                            tag:'both', manual:false},
+  {n:8,  id:'timing',        title:'TIMING — aplicar agora ou esperar',                              tag:'both', manual:false},
+  {n:9,  id:'posicionamento',title:'NOSSO POSICIONAMENTO',                                            tag:'both', manual:true},
+  {n:10, id:'fechamento',    title:'FECHAMENTO + chamada para venda',                                tag:'both', manual:true},
+];
+
+const state = {
+  client:{name:'', date:'', consultor:''},
+  visaMode:'',
+  imported:null,
+  scripts:{},
+  notes:{},
+  obsGeral:''
+};
+
+/* ---- Gráficos do cliente (lidos do JSON importado do Avaliador) ---- */
+const _chartStore = {};
+function readinessColor(v){ return v>=70 ? '#16A34A' : v>=45 ? '#F59E0B' : '#DC2626'; }
+function readinessLabel(v){ return v>=70 ? 'FORTE' : v>=45 ? 'MÉDIO' : 'FRÁGIL'; }
+
+function renderClientCharts(prefix, charts, visa){
+  const card = document.getElementById('chartsCard');
+  if(typeof Chart === 'undefined' || !charts || !charts.pillars){ if(card) card.style.display='none'; return; }
+  if(card) card.style.display='block';
+  ['_gauge','_radar','_bar'].forEach(k=>{ if(_chartStore[prefix+k]){ _chartStore[prefix+k].destroy(); delete _chartStore[prefix+k]; }});
+
+  const rd = charts.readiness||0;
+  const gEl = document.getElementById(prefix+'_gauge');
+  if(gEl){
+    _chartStore[prefix+'_gauge'] = new Chart(gEl, {
+      type:'doughnut',
+      data:{ datasets:[{ data:[rd, 100-rd], backgroundColor:[readinessColor(rd), '#EEF2F7'], borderWidth:0 }] },
+      options:{ rotation:-90, circumference:180, cutout:'72%', responsive:true, maintainAspectRatio:false,
+        plugins:{legend:{display:false}, tooltip:{enabled:false}} }
+    });
+    const numEl = document.getElementById(prefix+'_gauge_num');
+    if(numEl){ numEl.querySelector('.g-val').textContent = rd; numEl.querySelector('.g-val').style.color = readinessColor(rd); numEl.querySelector('.g-label').textContent = readinessLabel(rd); }
+  }
+
+  const pillars = charts.pillars||[];
+  const rEl = document.getElementById(prefix+'_radar');
+  if(rEl){
+    const accent = visa==='F1' ? '#047857' : '#1E40AF';
+    _chartStore[prefix+'_radar'] = new Chart(rEl, {
+      type:'radar',
+      data:{ labels:pillars.map(p=>p.name), datasets:[{ label:'Perfil (%)', data:pillars.map(p=>p.score==null?0:p.score),
+        backgroundColor:accent+'33', borderColor:accent, borderWidth:2, pointBackgroundColor:accent, pointRadius:3 }] },
+      options:{ responsive:true, maintainAspectRatio:false,
+        scales:{ r:{ suggestedMin:0, suggestedMax:100, ticks:{stepSize:25, backdropColor:'transparent', font:{size:9}}, pointLabels:{font:{size:10}} } },
+        plugins:{legend:{display:false}} }
+    });
+  }
+
+  const bEl = document.getElementById(prefix+'_bar');
+  if(bEl){
+    _chartStore[prefix+'_bar'] = new Chart(bEl, {
+      type:'bar',
+      data:{ labels:pillars.map(p=>p.name.split(' ')[0]), datasets:[
+        { label:'Fortes', data:pillars.map(p=>p.fortes), backgroundColor:'#16A34A' },
+        { label:'Atenção', data:pillars.map(p=>p.fracos), backgroundColor:'#DC2626' }
+      ]},
+      options:{ responsive:true, maintainAspectRatio:false,
+        scales:{ x:{ticks:{font:{size:9}}}, y:{beginAtZero:true, ticks:{precision:0, font:{size:9}}} },
+        plugins:{legend:{position:'bottom', labels:{boxWidth:12, font:{size:10}}}} }
+    });
+  }
+}
+
+function onObsChange(){ state.obsGeral = document.getElementById('obsGeral').value; }
+
+function renderSections(){
+  const wrap = document.getElementById('sections');
+  wrap.innerHTML = '';
+  SECTIONS.forEach(s=>{
+    const div = document.createElement('div');
+    div.className = 'section open';
+    div.dataset.sid = s.id;
+    div.dataset.tag = s.tag;
+    const tagLabel = s.tag==='b2' ? 'B2' : s.tag==='f1' ? 'F1' : 'B2+F1';
+    div.innerHTML = `
+      <div class="section-header" onclick="toggleSection('${s.id}')">
+        <span class="section-num">${s.n}</span>
+        <span class="section-title">${s.title}</span>
+        <span class="section-tag ${s.tag}">${tagLabel}</span>
+        <span class="section-status" id="status_${s.id}">vazia</span>
+      </div>
+      <div class="section-body">
+        <div class="field-script empty" id="script_${s.id}">— Importe o JSON da avaliação e clique em "Gerar Script Profissional" para preencher automaticamente.</div>
+        <label class="field-label">Notas / ajustes do consultor</label>
+        <textarea class="field-input" id="note_${s.id}" rows="3" placeholder="Edite ou complemente com observações da reunião..." oninput="onNoteChange('${s.id}')"></textarea>
+      </div>`;
+    wrap.appendChild(div);
+  });
+}
+
+function toggleSection(sid){
+  const el = document.querySelector(`.section[data-sid="${sid}"]`);
+  if(el) el.classList.toggle('open');
+}
+
+function changeMode(){
+  state.visaMode = document.getElementById('visaMode').value;
+  applyVisibility();
+}
+
+function applyVisibility(){
+  const m = state.visaMode;
+  document.querySelectorAll('.section').forEach(s=>{
+    const tag = s.dataset.tag;
+    if(!m){ s.classList.remove('hidden'); return; }
+    if(tag === 'both'){ s.classList.remove('hidden'); }
+    else if(tag === 'b2'){ s.classList.toggle('hidden', m==='F1'); }
+    else if(tag === 'f1'){ s.classList.toggle('hidden', m==='B2'); }
+  });
+  updateProgress();
+}
+
+function importFromAvaliador(e){
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(data.type !== 'saes-avaliador-export'){
+        if(!confirm('Este JSON não tem o formato esperado do Avaliador. Continuar mesmo assim?')) return;
+      }
+      state.imported = data;
+      if(data.client){
+        if(data.client.name) document.getElementById('clientName').value = data.client.name;
+        if(data.client.date) document.getElementById('clientDate').value = data.client.date;
+        if(data.client.consultor) document.getElementById('clientConsultor').value = data.client.consultor;
+      }
+      if(data.visa){
+        document.getElementById('visaMode').value = data.visa;
+        state.visaMode = data.visa;
+        applyVisibility();
+      }
+      renderSummary(data);
+      alert(`Avaliação importada! Cliente: ${data.client?.name||'(sem nome)'} · ${data.visa} · ${data.analysis?.classLabel||''}\n\nClique em "Gerar Script Profissional".`);
+    }catch(err){ alert('Arquivo inválido: '+err.message); }
+  };
+  r.readAsText(f); e.target.value = '';
+}
+
+function renderSummary(data){
+  const card = document.getElementById('summaryCard');
+  card.classList.add('show');
+  const a = data.analysis || {};
+  document.getElementById('summaryClient').textContent = `${data.client?.name||'(sem nome)'} · Visto ${data.visa}`;
+  document.getElementById('summaryStatus').innerHTML = `${a.emoji||''} <b>${a.classLabel||'—'}</b> · Pontuação: <b>${a.score||0}</b> · ${a.fortes?.length||0} fortes / ${a.fracos?.length||0} fracos`;
+  const pills = [];
+  if(a.coherence){ pills.push(`<span class="pill">🧩 Coerência: ${a.coherence.fortes}/${a.coherence.total}</span>`); }
+  pills.push(`<span class="pill">Sim: ${a.sim||0}</span>`);
+  pills.push(`<span class="pill">Não: ${a.nao||0}</span>`);
+  pills.push(`<span class="pill">N/A: ${a.na||0}</span>`);
+  pills.push(`<span class="pill">Total: ${a.total_n||0}</span>`);
+  document.getElementById('summaryPills').innerHTML = pills.join('');
+  if(data.client?.notes) document.getElementById('summaryNotes').textContent = '📝 '+data.client.notes;
+  else document.getElementById('summaryNotes').textContent = '';
+  renderClientCharts('fb', a.charts, data.visa);
+}
+
+function generateAllScripts(){
+  if(!state.imported){ alert('Importe primeiro o JSON da avaliação.'); return; }
+  const data = state.imported;
+  const a = data.analysis;
+  const cliente = data.client?.name || 'cliente';
+  const primeiroNome = cliente.split(' ')[0];
+  const visa = data.visa;
+
+  state.scripts.transicao = `Olá, ${primeiroNome}. Tudo bem?
+
+Antes de tudo, obrigado por confiar em nós com seu projeto de visto americano (${visa}). Hoje quero te dar uma devolutiva COMPLETA e TRANSPARENTE da análise que fizemos do seu perfil — falando o que está forte, o que precisa de atenção, e o que recomendamos como próximo passo.
+
+A ideia é que ao final dessa conversa você saia com clareza sobre dois pontos: (1) qual sua chance real de aprovação hoje, e (2) o que dá pra fazer em conjunto para fortalecer ainda mais sua aplicação.`;
+
+  // ----- POSITIVO
+  const fortesTop = (a.fortes||[]).slice(0,8);
+  if(fortesTop.length){
+    const lista = fortesTop.map(f=>`  • ${humanizeForte(f)}`).join('\n');
+    state.scripts.positivo = `Começando pelo que está JOGANDO A SEU FAVOR:\n\n${lista}\n\n${fortesTop.length >= 5 ? 'Você tem uma base sólida — esses são exatamente os pontos que o oficial consular busca para entender que sua intenção é legítima e temporária.' : 'Você tem alguns pontos importantes ao seu lado, e podemos trabalhar para destacá-los na entrevista.'}`;
+  } else {
+    state.scripts.positivo = 'Nesta avaliação não foi identificado um conjunto significativo de pontos fortes. Vamos focar a próxima conversa em construir esses pontos antes de aplicar.';
+  }
+
+  // ----- RISCO
+  const fracosTop = (a.fracos||[]).slice(0,8);
+  if(fracosTop.length){
+    const lista = fracosTop.map(f=>`  • ${humanizeFraco(f)}`).join('\n');
+    state.scripts.risco = `Agora vamos com a mesma transparência aos pontos que merecem ATENÇÃO:\n\n${lista}\n\nImportante: ${fracosTop.length>=5 ? 'esses pontos juntos podem comprometer sua aplicação se não forem trabalhados.' : 'esses pontos não são impeditivos isoladamente — mas precisam ser endereçados na sua estratégia.'} Em seguida vou te mostrar o plano para neutralizar cada um deles.`;
+  } else {
+    state.scripts.risco = 'Não identificamos pontos de risco relevantes nessa avaliação. Sinal muito positivo.';
+  }
+
+  // ----- PERFIL GERAL (vale para B2 e F1, já que F1 inclui todas as perguntas do B2)
+  state.scripts.perfil_geral = generatePerfilGeralScript(a, primeiroNome, visa);
+
+  // ----- F1 COERÊNCIA (só F1)
+  if(visa === 'F1' || state.visaMode === 'Ambos'){
+    state.scripts.f1_coerencia = generateF1CoherenceScript(a, primeiroNome);
+  } else {
+    state.scripts.f1_coerencia = '— Seção não aplicável para este perfil (visto B2 puro).';
+  }
+
+  state.scripts.chances = generateChancesScript(a, primeiroNome);
+  state.scripts.plano = generatePlanoScript(a, primeiroNome);
+  state.scripts.timing = generateTimingScript(a, primeiroNome);
+
+  state.scripts.posicionamento = `${primeiroNome}, quero que você saiba como vamos te apoiar daqui pra frente:
+
+  • Análise consultiva — não vendemos fórmulas mágicas. Falamos a verdade sobre o seu perfil.
+  • Preparação documental — checklist personalizado, organização e revisão completa.
+  • Treinamento de entrevista — simulações reais com vocabulário consular específico.
+  • Acompanhamento estratégico — desde a coleta de provas até o "ok" final do oficial.
+
+Trabalhamos em parceria, não em "pacote pronto". Cada cliente nosso tem trajetória única — e a sua não é diferente.`;
+
+  state.scripts.fechamento = generateFechamentoScript(a, primeiroNome);
+
+  SECTIONS.forEach(s=>{
+    const el = document.getElementById('script_'+s.id);
+    const txt = state.scripts[s.id] || '';
+    if(txt){ el.textContent = txt; el.classList.remove('empty'); }
+  });
+  updateProgress();
+  alert('✨ Script profissional gerado! Edite os campos amarelos com observações da reunião. Use "Imprimir" para gerar PDF.');
+  const firstSec = document.querySelector('.section[data-sid="transicao"]');
+  if(firstSec) firstSec.scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+/* ----------------- HUMANIZADORES ----------------- */
+function humanizeForte(f){
+  const q = f.q.trim();
+  if(/possui emprego fixo/i.test(q)) return 'tem vínculo empregatício formal e estável';
+  if(/renda mensal comprovada/i.test(q)) return 'comprova renda mensal acima de R$ 5.000';
+  if(/2 anos ou mais no emprego/i.test(q)) return 'está há 2+ anos no emprego/atividade atual';
+  if(/declara imposto de renda/i.test(q)) return 'declara IR regularmente';
+  if(/saldo bancário entre/i.test(q)) return 'tem saldo bancário sólido na faixa exigida';
+  if(/possui bens próprios/i.test(q)) return 'possui bens próprios (imóvel, veículo ou patrimônio físico)';
+  if(/possui empresa registrada/i.test(q)) return 'tem empresa registrada em nome próprio';
+  if(/possui dependentes no brasil/i.test(q)) return 'tem dependentes diretos no Brasil';
+  if(/pais ou familiares diretos residem no brasil/i.test(q)) return 'pais e familiares próximos vivem no Brasil';
+  if(/possui financiamento ativo/i.test(q)) return 'tem financiamento ativo (vínculo financeiro de longo prazo)';
+  if(/cursando curso técnico, graduação ou pós/i.test(q)) return 'está cursando ensino superior/técnico/pós';
+  if(/rotina semanal estruturada/i.test(q)) return 'tem rotina semanal estruturada (academia, igreja, clube ou similar)';
+  if(/tem plano de viagem detalhado/i.test(q)) return 'apresenta plano de viagem detalhado';
+  if(/motivo da viagem é claro/i.test(q)) return 'motivo da viagem é claro, específico e verificável';
+  if(/já viajou para outros países/i.test(q)) return 'tem histórico de viagens internacionais com retorno no prazo';
+  if(/teve negativa anterior/i.test(q)) return 'não tem negativa anterior de visto americano';
+  if(/curso nos eua conecta-se diretamente/i.test(q)) return 'o curso escolhido conversa diretamente com sua trajetória profissional';
+  if(/curso de inglês.*foco/i.test(q)) return 'o programa tem foco/concentração na sua área profissional';
+  if(/inglês é ferramenta/i.test(q)) return 'o inglês é ferramenta para a carreira, não o objetivo final';
+  if(/plano claro de retorno/i.test(q)) return 'tem plano claro de retorno ao Brasil';
+  if(/recursos próprios ou patrocinador cobrem/i.test(q)) return 'comprova recursos para o custo total do programa';
+  if(/possui i-20/i.test(q)) return 'já tem o I-20 emitido pela instituição';
+  if(/idade.*coerente com o programa/i.test(q)) return 'idade é coerente com o programa escolhido';
+  if(/estado civil estável/i.test(q)) return 'tem estado civil estável (casado(a) ou união estável)';
+  if(/fala inglês.*entrevista/i.test(q)) return 'fala inglês em nível compatível com a entrevista';
+  if(/nível de inglês compatível com o programa/i.test(q)) return 'tem nível de inglês compatível com o programa escolhido';
+  if(/já estudou inglês antes/i.test(q)) return 'já tem histórico prévio de estudo de inglês';
+  if(/passaporte válido/i.test(q)) return 'passaporte com validade adequada';
+  if(/redes sociais.*coerentes/i.test(q)) return 'redes sociais coerentes com o perfil profissional';
+  if(/investimentos de longo prazo/i.test(q)) return 'tem investimentos de longo prazo no Brasil';
+  if(/atividades comunitárias|associações profissionais|grupos acadêmicos/i.test(q)) return 'participa de atividades comunitárias ou associações profissionais';
+  if(/cartão de crédito internacional/i.test(q)) return 'tem cartão de crédito internacional próprio';
+  if(/contas mensais.*em dia/i.test(q)) return 'mantém contas mensais (aluguel/condomínio/IPTU) em dia há 12+ meses';
+  if(/trajetória forma uma narrativa coesa/i.test(q)) return '🧩 sua trajetória forma uma narrativa coesa (formação → carreira → curso → retorno)';
+  if(/realidade dele no brasil/i.test(q)) return '🧩 o que vai fazer nos EUA conversa com a realidade profissional no Brasil';
+  if(/atividade profissional ou acadêmica em andamento/i.test(q)) return 'tem atividade profissional/acadêmica em andamento no Brasil hoje';
+  if(/graduou-se no brasil/i.test(q)) return 'graduou-se no Brasil recentemente';
+  if(/direção acadêmica\/profissional/i.test(q)) return 'tem direção acadêmica/profissional claramente definida';
+  if(/carreira alinhada ao plano de estudos/i.test(q)) return 'já está construindo carreira alinhada ao plano de estudos';
+  if(/fundos estão comprovadamente disponíveis/i.test(q)) return 'tem os fundos comprovadamente disponíveis';
+  if(/instituição\/programa é reconhecido/i.test(q)) return 'a instituição/programa é reconhecida no plano de carreira';
+  return q.charAt(0).toLowerCase() + q.slice(1).replace(/\?$/,'');
+}
+
+function humanizeFraco(f){
+  const q = f.q.trim();
+  if(/possui familiares diretos nos eua/i.test(q)) return '⚠️ tem familiares diretos nos EUA — bandeira de intenção imigratória';
+  if(/possui parentes indiretos nos eua/i.test(q)) return 'tem parentes (primos, tios) nos EUA';
+  if(/namorado.*cônjuge nos eua/i.test(q)) return '⚠️ tem relacionamento amoroso nos EUA (alto risco)';
+  if(/amigos próximos.*morar nos eua/i.test(q)) return 'tem amigos/local para morar nos EUA';
+  if(/possui emprego fixo/i.test(q)) return 'NÃO tem emprego fixo no momento';
+  if(/saldo bancário entre/i.test(q)) return 'saldo bancário abaixo da faixa recomendada';
+  if(/possui bens próprios/i.test(q)) return 'não possui bens próprios documentados';
+  if(/dependentes no brasil/i.test(q)) return 'não tem dependentes no Brasil';
+  if(/teve negativa anterior/i.test(q)) return '⚠️ tem negativa anterior de visto americano';
+  if(/overstay ou violação migratória/i.test(q)) return '🚨 tem histórico de overstay/violação migratória — caso CRÍTICO';
+  if(/levado à corte.*incriminado/i.test(q)) return '🚨 já foi levado à corte/incriminado — caso CRÍTICO';
+  if(/problemas com a justiça/i.test(q)) return '🚨 tem problemas com a justiça (processos/inquéritos)';
+  if(/curso nos eua conecta-se diretamente/i.test(q)) return '🧩 o curso NÃO conversa diretamente com a trajetória profissional do Brasil';
+  if(/curso de inglês.*foco/i.test(q)) return '🧩 o curso de inglês é GENÉRICO, sem foco/concentração profissional';
+  if(/trajetória forma uma narrativa coesa/i.test(q)) return '🧩 a narrativa pessoal NÃO está coesa entre passado, presente e futuro';
+  if(/realidade dele no brasil/i.test(q)) return '🧩 desconexão entre o que vai fazer nos EUA e a realidade profissional no Brasil';
+  if(/inglês é ferramenta/i.test(q)) return '🧩 o inglês aparece como objetivo final em vez de ferramenta para a carreira';
+  if(/plano claro de retorno/i.test(q)) return 'não tem plano claro de retorno ao Brasil pós-curso';
+  if(/recursos próprios ou patrocinador cobrem/i.test(q)) return 'recursos financeiros podem não cobrir o custo total do programa';
+  if(/possui i-20/i.test(q)) return 'ainda não possui o I-20 da instituição americana';
+  if(/redes sociais.*coerentes/i.test(q)) return 'redes sociais não estão alinhadas com o perfil declarado';
+  if(/fala inglês.*entrevista/i.test(q)) return 'nível de inglês limitado para a entrevista consular';
+  if(/nível de inglês compatível com o programa/i.test(q)) return 'nível de inglês abaixo do exigido pelo programa';
+  if(/duração do programa.*compatível/i.test(q)) return '🧩 duração do programa é desproporcional ao objetivo declarado';
+  if(/escolha da cidade.*racional/i.test(q)) return '🧩 escolha da cidade/escola sem racional acadêmico ou profissional sólido';
+  if(/sabe explicar.*diferente quando voltar/i.test(q)) return '🧩 falta clareza do "novo eu" pós-EUA — o que vai fazer de diferente quando voltar';
+  if(/conhece outras opções.*brasil/i.test(q)) return '🧩 não justifica por que escolheu os EUA em comparação com opções brasileiras';
+  if(/atividade profissional ou acadêmica em andamento/i.test(q)) return 'sem atividade profissional/acadêmica clara em andamento no Brasil';
+  if(/gap educacional/i.test(q)) return 'tem gap educacional > 2 anos sem justificativa documentada';
+  if(/custo-benefício/i.test(q)) return 'custo-benefício do programa desproporcional ao retorno esperado';
+  if(/reserva financeira separada/i.test(q)) return 'não tem reserva separada para reintegração no Brasil pós-curso';
+  return q.charAt(0).toLowerCase() + q.slice(1).replace(/\?$/,'');
+}
+
+/* ----------------- GERADORES POR SEÇÃO ----------------- */
+function generatePerfilGeralScript(a, nome, visa){
+  const fortes = a.fortes||[], fracos = a.fracos||[];
+  const vinculos = fortes.filter(f=>/vínculos|bens|dependentes|empresa|brasil|imóvel|rotina|investimentos|atividade/i.test(f.cat) || /bens próprios|dependentes|familiares.*brasil|empresa|investimentos|rotina|atividade prof/i.test(f.q));
+  const fin = fortes.filter(f=>/financeira|saldo|renda|financeiro/i.test(f.cat) || /renda|saldo|investimento|cartão|contas mensais/i.test(f.q));
+  const riscoFam = fracos.filter(f=>/familiares.*eua|parentes.*eua|cônjuge.*eua|amigos.*eua/i.test(f.q));
+  const riscoLegal = fracos.filter(f=>/justiça|corte|overstay|negativa/i.test(f.q));
+  const riscoFin = fracos.filter(f=>/saldo|renda|imposto|recursos|fundos|custo/i.test(f.q));
+
+  let txt = `Vamos olhar agora o perfil pelo filtro do consulado — vínculos, finanças e histórico, que são os pilares ${visa==='F1' ? 'comuns ao B2 e F1 (sim, F1 também é avaliado por esses pontos)' : 'do visto de turismo (B2)'}.\n\n`;
+
+  if(vinculos.length){
+    txt += `🟢 Vínculos com o Brasil que você JÁ TEM (${vinculos.length}):\n`;
+    vinculos.slice(0,5).forEach(v=>{ txt += `  • ${humanizeForte(v)}\n`; });
+    txt += `\n`;
+  } else {
+    txt += `⚠️ Os vínculos formais com o Brasil estão fracos — vamos precisar fortalecê-los antes da aplicação.\n\n`;
+  }
+
+  if(fin.length){
+    txt += `🟢 Solidez financeira:\n`;
+    fin.slice(0,4).forEach(v=>{ txt += `  • ${humanizeForte(v)}\n`; });
+    txt += `\n`;
+  }
+
+  if(riscoFam.length){
+    txt += `🚨 Atenção redobrada — vínculo nos EUA (${riscoFam.length}):\n`;
+    riscoFam.forEach(r=>{ txt += `  • ${humanizeFraco(r)}\n`; });
+    txt += `Esse é o ponto que o consulado mais analisa.\n\n`;
+  }
+
+  if(riscoFin.length){
+    txt += `⚠️ Pontos financeiros a fortalecer:\n`;
+    riscoFin.slice(0,3).forEach(r=>{ txt += `  • ${humanizeFraco(r)}\n`; });
+    txt += `\n`;
+  }
+
+  if(riscoLegal.length){
+    txt += `🚨 Histórico legal/migratório com pendência:\n`;
+    riscoLegal.forEach(r=>{ txt += `  • ${humanizeFraco(r)}\n`; });
+    txt += `Esses pontos têm prioridade máxima no plano estratégico.\n\n`;
+  }
+
+  txt += `Em resumo: ${vinculos.length>=4 && fin.length>=2 && riscoFam.length===0 && riscoLegal.length===0 ? 'seu perfil tem uma boa "história" estrutural para contar ao oficial.' : 'precisamos trabalhar alguns pontos estruturais antes de aplicar.'}`;
+  return txt;
+}
+
+function generateF1CoherenceScript(a, nome){
+  const fortes = a.fortes||[], fracos = a.fracos||[];
+  const coherFortes = fortes.filter(f=>f.isCoher);
+  const coherFracos = fracos.filter(f=>f.isCoher);
+  const total = (a.coherence?.total) || 9;
+
+  let txt = `Aqui está a parte MAIS importante para F1: COERÊNCIA NARRATIVA. Não basta ter dinheiro e documento — tem que existir uma história que feche: quem você é hoje no Brasil → o que vai fazer nos EUA → para onde isso te leva quando voltar.\n\nSua avaliação de coerência: ${coherFortes.length}/${total} alinhados.\n\n`;
+
+  if(coherFracos.length === 0){
+    txt += `✅ Excelente — todos os pontos de coerência fecharam. Sua narrativa é sólida e defensável na entrevista. Vamos preparar agora os argumentos exatos que você vai usar.`;
+  } else if(coherFracos.length <= 2){
+    txt += `🟡 Sua narrativa está QUASE FECHADA — temos apenas ${coherFracos.length} ponto(s) que precisam ser ajustados:\n\n`;
+    coherFracos.forEach(f=>{ txt += `  🧩 ${humanizeFraco(f)}\n     → Ajuste: ${f.tip}\n\n`; });
+    txt += `Esses pontos são absolutamente trabalháveis antes da aplicação.`;
+  } else {
+    txt += `🔴 Existe um GAP IMPORTANTE de coerência. Esses ${coherFracos.length} pontos precisam ser endereçados ANTES de aplicar — F1 com coerência fraca tem alto risco de 214(b):\n\n`;
+    coherFracos.forEach(f=>{ txt += `  🧩 ${humanizeFraco(f)}\n     → Ajuste recomendado: ${f.tip}\n\n`; });
+    txt += `Recomendação: vamos repensar juntos a escolha do programa, da cidade ou do timing antes de avançar com a aplicação.`;
+  }
+
+  if(coherFortes.length){
+    txt += `\n\nOs pontos de coerência que JÁ ESTÃO FORTES:\n`;
+    coherFortes.forEach(f=>{ txt += `  ✓ ${humanizeForte(f)}\n`; });
+  }
+  return txt;
+}
+
+function generateChancesScript(a, nome){
+  const score = a.score, classification = a.classification, emoji = a.emoji;
+  const visa = state.imported?.visa || '';
+  const coherFracos = (a.fracos||[]).filter(f=>f.isCoher).length;
+  const coherTotal = a.coherence?.total || 0;
+  const coherOverride = a.coherence?.override;
+
+  if(coherOverride === 'weak'){
+    return `${emoji} ${nome}, antes de tudo: sua pontuação numérica é ${score}, mas para F1 nós aplicamos um critério ADICIONAL — a COERÊNCIA NARRATIVA, que é o que o oficial consular MAIS analisa.\n\nVocê teve ${coherFracos} de ${coherTotal} pontos de coerência QUEBRADOS. Isso classifica seu perfil como FRACO para F1 (independente do score), porque sem coerência o oficial não acredita na intenção legítima.\n\nNão é uma "negativa" agora — é um sinal claro de que precisamos REORGANIZAR a narrativa antes de aplicar. Não recomendamos aplicar nesse cenário.`;
+  }
+  if(coherOverride === 'medium'){
+    return `${emoji} ${nome}, sua pontuação numérica é alta (${score}), mas ${coherFracos} de ${coherTotal} pontos de COERÊNCIA NARRATIVA F1 ficaram em aberto.\n\nPor isso classificamos como PERFIL MÉDIO (e não forte). F1 sem coerência sólida é o caso mais comum de negativa 214(b) — mesmo com perfil financeiro e vínculos OK.\n\nA boa notícia: coerência se constrói. Vamos trabalhar a narrativa nas próximas semanas e sua chance sobe muito.`;
+  }
+
+  if(classification === 'strong'){
+    let txt = `${emoji} ${nome}, sua avaliação aponta PERFIL FORTE (${score} pontos).\n\nNa nossa leitura, sua chance de aprovação é ALTA. Você tem os ingredientes que o consulado busca: vínculos, solidez, narrativa coesa e documentação organizada.\n\n`;
+    if(visa==='F1' && coherFracos > 0){
+      txt += `⚠️ ${coherFracos} ponto(s) de coerência F1 ficaram em aberto — vamos endereçar antes da entrevista para travar o ponto.`;
+    } else {
+      txt += `Foco daqui pra frente: PREPARAÇÃO. Boa escolha de palavras, postura na entrevista e documentação organizada.`;
+    }
+    return txt;
+  } else if(classification === 'medium'){
+    return `${emoji} ${nome}, sua avaliação aponta PERFIL MÉDIO (${score} pontos).\n\nVocê tem chance REAL de aprovação, mas com pontos de atenção. Não é "garantido" — vai depender de como apresentamos os pontos fortes e neutralizamos os fracos na entrevista.\n\nA boa notícia: a maioria dos pontos fracos é trabalhável em 60-90 dias. Vou te mostrar o plano em seguida.`;
+  } else {
+    return `${emoji} ${nome}, sua avaliação aponta PERFIL FRACO (${score} pontos).\n\nQuero ser transparente: aplicar AGORA com esse perfil tem alto risco de negativa. Não é o que recomendamos.\n\nO que fazer? Não desistir — fortalecer. A maioria dos pontos fracos pode ser construída em 6-12 meses com plano estruturado. Aplicar fraco e levar 214(b) hoje atrapalha futuras aplicações; aplicar com perfil sólido depois é muito mais inteligente.`;
+  }
+}
+
+function generatePlanoScript(a, nome){
+  const fracos = a.fracos||[];
+  if(!fracos.length){ return `Não há pontos críticos a fortalecer. Foco em organização documental e preparação para a entrevista.`; }
+  const top = fracos.slice(0,7);
+  let txt = `Plano de ação para fortalecer seu perfil — ${top.length} prioridades:\n\n`;
+  top.forEach((f,i)=>{
+    const prio = f.isCoher ? '🧩 PRIORIDADE 1 (COERÊNCIA)' : (Math.abs(f.pts)>=15 ? '🔴 PRIORIDADE 1' : '🟡 PRIORIDADE 2');
+    txt += `${i+1}. ${prio}\n   ${humanizeFraco(f)}\n   → AÇÃO: ${f.tip}\n\n`;
+  });
+  txt += `Sequência sugerida: começamos pelas prioridades 1 (coerência e impactos altos) nas primeiras 4 semanas. As prioridades 2 podem ser endereçadas em paralelo.`;
+  return txt;
+}
+
+function generateTimingScript(a, nome){
+  const classification = a.classification;
+  const coherFracos = (a.fracos||[]).filter(f=>f.isCoher).length;
+  const criticos = (a.fracos||[]).filter(f=>Math.abs(f.pts)>=20).length;
+  const coherOverride = a.coherence?.override;
+
+  if(coherOverride === 'weak'){
+    return `📅 RECOMENDAÇÃO: NÃO APLICAR. Reconstruir narrativa antes (4-6 meses).\n\nF1 com coerência crítica = quase certeza de 214(b). Antes de aplicar precisamos:\n  1. Reescolher programa/curso para casar com sua trajetória\n  2. Definir narrativa em 4 atos (passado → presente → curso → retorno)\n  3. Treinar pitch da entrevista até soar natural\n  4. Reorganizar redes sociais e documentação\n\nDepois disso, sim, aplicar. Aplicar agora prejudica futuras tentativas.`;
+  }
+  if(coherOverride === 'medium'){
+    return `📅 RECOMENDAÇÃO: AGUARDAR 60-90 DIAS para alinhar coerência F1.\n\nSeu perfil financeiro e vínculos estão bons, mas a narrativa F1 ainda tem pontos abertos. Em 2-3 meses ajustamos:\n  1. Foco/concentração do programa (se for ESL genérico)\n  2. Storyline de retorno ao Brasil\n  3. Argumentos do "por que os EUA"\n\nDepois disso, sua chance sobe muito.`;
+  }
+  if(classification === 'strong' && coherFracos===0 && criticos===0){
+    return `📅 RECOMENDAÇÃO: APLICAR AGORA.\n\nSeu perfil está pronto. Não recomendamos esperar — janela de mercado está boa, agendamento consular está dentro do prazo razoável, e seu cenário documental está estável.\n\nPróximos passos imediatos:\n  1. Iniciar preenchimento DS-160\n  2. Pagar taxa MRV\n  3. Agendar entrevista no próximo slot disponível\n  4. Iniciar treinamento de entrevista com o nosso time`;
+  }
+  if(classification === 'strong' || (classification === 'medium' && coherFracos<=1 && criticos<=1)){
+    return `📅 RECOMENDAÇÃO: APLICAR EM 30-60 DIAS após ajustes pontuais.\n\nNão precisamos de meses para fortalecer — os pontos pendentes são endereçáveis rapidamente. Sugerimos: corrigir os pontos fracos primeiros 30-45 dias, depois agendar a entrevista.`;
+  }
+  if(classification === 'medium'){
+    return `📅 RECOMENDAÇÃO: AGUARDAR 60-90 DIAS antes de aplicar.\n\nApresentar o perfil agora deixa "dinheiro na mesa". Com 2-3 meses de fortalecimento estruturado, sua chance sobe consideravelmente. Aplicar fraco hoje pode marcar negativamente futuras aplicações.`;
+  }
+  return `📅 RECOMENDAÇÃO: NÃO APLICAR AGORA. Plano de fortalecimento de 6-12 meses.\n\nAplicar agora com esse perfil = alto risco de 214(b). Cada negativa fica registrada nos sistemas consulares e dificulta a próxima tentativa. Estratégia mais inteligente: construir perfil sólido durante 6-12 meses e aplicar com chance real de aprovação.`;
+}
+
+function generateFechamentoScript(a, nome){
+  const classification = a.classification;
+  let acao;
+  if(classification === 'strong') acao = 'Iniciar a fase de aplicação imediatamente';
+  else if(classification === 'medium') acao = 'Iniciar plano de fortalecimento de 30-60 dias com a nossa assessoria';
+  else acao = 'Iniciar plano de fortalecimento estruturado de 6-12 meses';
+
+  return `${nome}, fechando nossa conversa de hoje:\n\n  ✓ Você tem clareza dos seus pontos fortes\n  ✓ Você tem clareza dos seus pontos fracos\n  ✓ Você tem o plano de ação estruturado\n  ✓ Você sabe o timing recomendado\n\n📌 PRÓXIMO PASSO: ${acao}.\n\nQuer que eu já te envie a proposta de assessoria personalizada para esse plano? Nossa assessoria pode te acompanhar de ponta a ponta — desde a coleta de provas até o "Approved" do oficial consular.\n\nPosso te apresentar nossas opções de pacote agora?`;
+}
+
+/* ----------------- PROGRESSO / PERSISTÊNCIA ----------------- */
+function onNoteChange(sid){
+  state.notes[sid] = document.getElementById('note_'+sid).value;
+  updateProgress();
+}
+
+function updateProgress(){
+  const visible = document.querySelectorAll('.section:not(.hidden)');
+  let filled = 0;
+  visible.forEach(s=>{
+    const sid = s.dataset.sid;
+    const hasScript = state.scripts[sid] && state.scripts[sid].length>0;
+    const hasNote = state.notes[sid] && state.notes[sid].length>0;
+    const status = document.getElementById('status_'+sid);
+    if(hasScript && hasNote){ filled++; status.textContent='✓ preenchida e anotada'; status.className='section-status filled'; }
+    else if(hasScript){ filled++; status.textContent='✓ script gerado'; status.className='section-status filled'; }
+    else { status.textContent='vazia'; status.className='section-status'; }
+  });
+  const total = visible.length;
+  const pct = total ? Math.round((filled/total)*100) : 0;
+  document.getElementById('progressText').textContent = `${filled} de ${total} seções preenchidas`;
+  document.getElementById('progressFill').style.width = pct+'%';
+}
+
+function saveScript(){
+  state.client.name = document.getElementById('clientName').value;
+  state.client.date = document.getElementById('clientDate').value;
+  state.client.consultor = document.getElementById('clientConsultor').value;
+  state.visaMode = document.getElementById('visaMode').value;
+  state.obsGeral = document.getElementById('obsGeral').value;
+  const data = {type:'saes-feedback-script',version:4,saved_at:new Date().toISOString(),client:state.client,visaMode:state.visaMode,scripts:state.scripts,notes:state.notes,obsGeral:state.obsGeral,imported:state.imported};
+  const blob = new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const nm = (state.client.name||'feedback').replace(/[^a-zA-Z0-9_-]+/g,'_');
+  a.href = url; a.download = `feedback_${state.visaMode||'visa'}_${nm}_${state.client.date||'sem_data'}.json`;
+  a.click(); URL.revokeObjectURL(url);
+}
+
+function loadScript(e){
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = ev => {
+    try{
+      const data = JSON.parse(ev.target.result);
+      if(data.client){ document.getElementById('clientName').value=data.client.name||''; document.getElementById('clientDate').value=data.client.date||''; document.getElementById('clientConsultor').value=data.client.consultor||''; state.client=data.client; }
+      if(data.visaMode){ document.getElementById('visaMode').value=data.visaMode; state.visaMode=data.visaMode; applyVisibility(); }
+      if(data.scripts){ state.scripts=data.scripts; Object.entries(state.scripts).forEach(([k,v])=>{ const el=document.getElementById('script_'+k); if(el && v){ el.textContent=v; el.classList.remove('empty'); }}); }
+      if(data.notes){ state.notes=data.notes; Object.entries(state.notes).forEach(([k,v])=>{ const el=document.getElementById('note_'+k); if(el) el.value=v; }); }
+      if(data.obsGeral!==undefined){ state.obsGeral=data.obsGeral||''; document.getElementById('obsGeral').value=state.obsGeral; }
+      if(data.imported){ state.imported=data.imported; renderSummary(data.imported); }
+      updateProgress();
+      alert('Script carregado!');
+    }catch(err){ alert('Arquivo inválido: '+err.message); }
+  };
+  r.readAsText(f); e.target.value = '';
+}
+
+function resetScript(){
+  if(!confirm('Limpar todos os campos?')) return;
+  state.client={name:'',date:'',consultor:''}; state.visaMode=''; state.scripts={}; state.notes={}; state.imported=null; state.obsGeral='';
+  ['clientName','clientDate','clientConsultor'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('visaMode').value='';
+  document.querySelectorAll('textarea').forEach(t=>t.value='');
+  document.querySelectorAll('.field-script').forEach(el=>{ el.textContent='— Importe o JSON da avaliação e clique em "Gerar Script Profissional" para preencher automaticamente.'; el.classList.add('empty'); });
+  document.getElementById('summaryCard').classList.remove('show');
+  const cc=document.getElementById('chartsCard'); if(cc) cc.style.display='none';
+  ['_gauge','_radar','_bar'].forEach(k=>{ if(_chartStore['fb'+k]){ _chartStore['fb'+k].destroy(); delete _chartStore['fb'+k]; }});
+  applyVisibility(); updateProgress();
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  renderSections();
+  document.getElementById('clientDate').value = new Date().toISOString().slice(0,10);
+  updateProgress();
+});
+</script>
+</body>
+</html>
+
